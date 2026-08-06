@@ -1,0 +1,15 @@
+# Entorno
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Datos e imagenes (el dataset se descarga con kagglehub, no se versiona)
+data/
+reports/figuras/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Sistema
+.DS_Store
