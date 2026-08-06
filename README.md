@@ -17,10 +17,13 @@ versionan en git, solo el código que las descarga y las usa.
 ## Estructura
 
 ```
-notebooks/        cuadernos de analisis exploratorio y de modelado
-src/asl_data.py   descarga del dataset y utilidades de acceso a las clases
-reports/figuras/  figuras que exportan los cuadernos (no se versionan)
-requirements.txt  dependencias del proyecto
+notebooks/                cuadernos de analisis exploratorio, preprocesamiento y modelado
+src/asl_data.py           descarga del dataset y utilidades de acceso a las clases
+src/preprocesamiento.py   pipeline de preprocesamiento (submuestreo, 64x64, normalizacion)
+docs/                     documentacion del preprocesamiento y del plan de modelos
+data/procesado/           dataset procesado que genera el pipeline (no se versiona)
+reports/figuras/          figuras que exportan los cuadernos (no se versionan)
+requirements.txt          dependencias del proyecto
 ```
 
 ## Cómo correrlo
