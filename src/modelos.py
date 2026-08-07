@@ -1,0 +1,138 @@
+"""Arquitecturas de red y utilidades de entrenamiento.
+
+Los cuadernos de modelado arman aqui sus redes para que las arquitecturas
+queden versionadas como codigo y no enterradas en celdas de un cuaderno. El
+entrenamiento comparte una sola funcion, asi las comparaciones entre modelos no
+mezclan diferencias de optimizador, tamano de lote o criterio de parada.
+
+Todos los modelos usan Adam, entropia cruzada categorica dispersa (las
+etiquetas son indices de clase, no vectores one-hot) y parada temprana sobre la
+perdida de validacion.
+"""
+
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+
+SEMILLA = 23645
+LADO = 64
+CANALES = 3
+
+EPOCAS = 20
+LOTE = 64
+PACIENCIA = 4
+
+RUTA_MODELOS = Path(__file__).resolve().parent.parent / "models"
+
+
+def fijar_semilla(semilla=SEMILLA):
+    """Fija la semilla de Keras para que la inicializacion sea reproducible."""
+    keras.utils.set_random_seed(semilla)
+
+
+def construir_cnn_basica(n_clases, lado=LADO, canales=CANALES):
+    """CNN pequena entrenada desde cero: tres bloques convolucionales.
+
+    Cada bloque es convolucion 3x3 + ReLU + max-pooling, con 32, 64 y 128
+    filtros. El numero de filtros crece conforme el mapa se encoge: las
+    primeras capas detectan bordes y esquinas, que son pocos patrones
+    distintos, y las ultimas combinan esos bordes en formas de dedos y manos,
+    que son muchos mas. El max-pooling reduce a la mitad el lado en cada bloque
+    (64 -> 32 -> 16 -> 8), lo que da cierta tolerancia a que la mano no este
+    siempre en el mismo punto del cuadro.
+
+    Cierra con una capa densa de 128 unidades y softmax de n_clases. Es el
+    punto de partida del laboratorio: sirve para medir cuanto aporta despues la
+    regularizacion y el aumento de datos de la segunda CNN.
+    """
+    return keras.Sequential(
+        [
+            keras.Input(shape=(lado, lado, canales)),
+            layers.Conv2D(32, 3, activation="relu", padding="same"),
+            layers.MaxPooling2D(),
+            layers.Conv2D(64, 3, activation="relu", padding="same"),
+            layers.MaxPooling2D(),
+            layers.Conv2D(128, 3, activation="relu", padding="same"),
+            layers.MaxPooling2D(),
+            layers.Flatten(),
+            layers.Dense(128, activation="relu"),
+            layers.Dense(n_clases, activation="softmax"),
+        ],
+        name="cnn_basica",
+    )
+
+
+def compilar(modelo, tasa=1e-3):
+    """Compila con Adam y entropia cruzada categorica dispersa."""
+    modelo.compile(
+        optimizer=keras.optimizers.Adam(learning_rate=tasa),
+        loss="sparse_categorical_crossentropy",
+        metrics=["accuracy"],
+    )
+    return modelo
+
+
+def entrenar(modelo, datos, epocas=EPOCAS, lote=LOTE, paciencia=PACIENCIA, verbose=2):
+    """Entrena sobre la particion de entrenamiento validando en la de validacion.
+
+    Usa parada temprana sobre la perdida de validacion y restaura los pesos de
+    la mejor epoca, no los de la ultima: si el modelo empieza a sobreajustar,
+    nos quedamos con el punto donde generalizaba mejor. El conjunto de prueba
+    no se toca aqui, solo en la evaluacion final.
+    """
+    X_ent, y_ent = datos.entrenamiento
+    X_val, y_val = datos.validacion
+    parada = keras.callbacks.EarlyStopping(
+        monitor="val_loss", patience=paciencia, restore_best_weights=True
+    )
+    return modelo.fit(
+        X_ent,
+        y_ent,
+        validation_data=(X_val, y_val),
+        epochs=epocas,
+        batch_size=lote,
+        callbacks=[parada],
+        verbose=verbose,
+    )
+
+
+def graficar_curvas(historial, titulo="Curvas de entrenamiento"):
+    """Dibuja exactitud y perdida por epoca, entrenamiento contra validacion.
+
+    La distancia entre las dos curvas es la lectura de sobreajuste: si la de
+    entrenamiento sigue subiendo mientras la de validacion se estanca, el
+    modelo esta memorizando.
+    """
+    h = historial.history
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4))
+    epocas = range(1, len(h["loss"]) + 1)
+
+    ax1.plot(epocas, h["accuracy"], label="entrenamiento")
+    ax1.plot(epocas, h["val_accuracy"], label="validacion")
+    ax1.set_title("Exactitud")
+    ax2.plot(epocas, h["loss"], label="entrenamiento")
+    ax2.plot(epocas, h["val_loss"], label="validacion")
+    ax2.set_title("Perdida")
+    for ax in (ax1, ax2):
+        ax.set_xlabel("epoca")
+        ax.legend()
+        ax.grid(alpha=0.3)
+    fig.suptitle(titulo)
+    fig.tight_layout()
+    return fig
+
+
+def parametros(modelo):
+    """Numero de parametros entrenables, para comparar el tamano de los modelos."""
+    return int(sum(tf.size(p).numpy() for p in modelo.trainable_weights))
+
+
+def guardar(modelo, nombre, ruta=RUTA_MODELOS):
+    """Guarda el modelo entrenado en models/<nombre>.keras (fuera de git)."""
+    ruta.mkdir(parents=True, exist_ok=True)
+    destino = ruta / f"{nombre}.keras"
+    modelo.save(destino)
+    return destino
