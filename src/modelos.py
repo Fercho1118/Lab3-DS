@@ -65,6 +65,55 @@ def construir_cnn_basica(n_clases, lado=LADO, canales=CANALES):
     )
 
 
+def construir_cnn_regularizada(
+    n_clases,
+    filtros=(32, 64, 128),
+    dropout=0.3,
+    densa=128,
+    usar_gap=True,
+    lado=LADO,
+    canales=CANALES,
+):
+    """CNN mas profunda con batch normalization y dropout.
+
+    Tres diferencias frente a la CNN basica, cada una atacando un problema
+    concreto que se vio al entrenarla:
+
+    - **Dos convoluciones por bloque** en vez de una. Dos capas 3x3 seguidas
+      ven la misma region que una 5x5 pero con menos parametros y una no
+      linealidad extra en medio, lo que ayuda con detalles finos como cuantos
+      dedos hay extendidos.
+    - **Batch normalization** despues de cada convolucion. Renormaliza las
+      activaciones en cada lote, lo que estabiliza el entrenamiento, permite
+      tasas de aprendizaje mas altas y de paso regulariza un poco.
+    - **Dropout** al final de cada bloque y antes de la salida: apaga una
+      fraccion de las unidades en cada paso, forzando a la red a no depender
+      de un detalle unico.
+
+    Con usar_gap=True el clasificador cierra con global average pooling en vez
+    de Flatten. En la CNN basica el 92% de los parametros estaba en la capa
+    densa posterior al Flatten, que es justo donde vivia el sobreajuste; el
+    average pooling colapsa cada mapa a un solo numero y elimina esa capa
+    gigante casi por completo.
+    """
+    modelo = keras.Sequential(name="cnn_regularizada")
+    modelo.add(keras.Input(shape=(lado, lado, canales)))
+    for n in filtros:
+        for _ in range(2):
+            modelo.add(layers.Conv2D(n, 3, padding="same", use_bias=False))
+            modelo.add(layers.BatchNormalization())
+            modelo.add(layers.Activation("relu"))
+        modelo.add(layers.MaxPooling2D())
+        modelo.add(layers.Dropout(dropout))
+    modelo.add(layers.GlobalAveragePooling2D() if usar_gap else layers.Flatten())
+    modelo.add(layers.Dense(densa, use_bias=False))
+    modelo.add(layers.BatchNormalization())
+    modelo.add(layers.Activation("relu"))
+    modelo.add(layers.Dropout(dropout))
+    modelo.add(layers.Dense(n_clases, activation="softmax"))
+    return modelo
+
+
 def compilar(modelo, tasa=1e-3):
     """Compila con Adam y entropia cruzada categorica dispersa."""
     modelo.compile(

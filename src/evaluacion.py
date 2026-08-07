@@ -29,7 +29,10 @@ def predecir(modelo, X):
     argmax; sklearn ya devuelve la etiqueta. Asi los cuadernos llaman siempre
     igual sin importar que modelo estan evaluando.
     """
-    y_pred = modelo.predict(X)
+    try:
+        y_pred = modelo.predict(X, verbose=0)  # Keras acepta verbose
+    except TypeError:
+        y_pred = modelo.predict(X)  # sklearn no
     y_pred = np.asarray(y_pred)
     return y_pred.argmax(axis=1) if y_pred.ndim > 1 else y_pred
 
