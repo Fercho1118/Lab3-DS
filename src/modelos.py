@@ -33,7 +33,47 @@ def fijar_semilla(semilla=SEMILLA):
     keras.utils.set_random_seed(semilla)
 
 
-def construir_cnn_basica(n_clases, lado=LADO, canales=CANALES):
+def construir_aumento(rotacion=0.05, zoom=0.10, traslacion=0.10, brillo=0.15, contraste=0.15):
+    """Capas de aumento de datos, pensadas para senas de mano.
+
+    Solo se aplican durante el entrenamiento; en validacion y prueba las capas
+    dejan pasar la imagen sin tocarla, que es lo que queremos para medir.
+
+    La eleccion de transformaciones **no es la lista por defecto**, es
+    especifica del problema. Una sena de ASL es un gesto con lateralidad y con
+    una orientacion que forma parte de su significado, asi que:
+
+    - Rotacion leve (+-18 grados) y traslacion del 10%: la mano no siempre esta
+      perfectamente centrada ni vertical frente a la camara. Rotar mucho mas
+      seria irreal, nadie firma de lado.
+    - Zoom del 10%: simula que la persona este mas cerca o mas lejos.
+    - Brillo y contraste: es la transformacion mas valiosa aqui, porque el
+      dataset completo se grabo con una sola iluminacion y ese es justamente el
+      escenario que el modelo no ha visto.
+    - **Nada de espejo horizontal.** Ver la discusion en el cuaderno del
+      ejercicio 7: reflejar una sena la convierte en la sena de la otra mano,
+      y en varios casos en otra letra distinta.
+
+    El relleno de rotacion y traslacion es "nearest" (extiende el pixel del
+    borde) y no el "reflect" por defecto, que al espejar el borde puede inventar
+    dedos donde no hay.
+    """
+    return keras.Sequential(
+        [
+            layers.RandomRotation(rotacion, fill_mode="nearest"),
+            layers.RandomTranslation(traslacion, traslacion, fill_mode="nearest"),
+            layers.RandomZoom(zoom, fill_mode="nearest"),
+            # El contraste va antes que el brillo a proposito: RandomContrast no
+            # recorta su salida y RandomBrightness si, asi la imagen sale del
+            # aumento garantizada dentro de [0, 1], igual que entro.
+            layers.RandomContrast(contraste),
+            layers.RandomBrightness(brillo, value_range=(0.0, 1.0)),
+        ],
+        name="aumento",
+    )
+
+
+def construir_cnn_basica(n_clases, lado=LADO, canales=CANALES, aumento=None):
     """CNN pequena entrenada desde cero: tres bloques convolucionales.
 
     Cada bloque es convolucion 3x3 + ReLU + max-pooling, con 32, 64 y 128
@@ -51,6 +91,7 @@ def construir_cnn_basica(n_clases, lado=LADO, canales=CANALES):
     return keras.Sequential(
         [
             keras.Input(shape=(lado, lado, canales)),
+            *([aumento] if aumento is not None else []),
             layers.Conv2D(32, 3, activation="relu", padding="same"),
             layers.MaxPooling2D(),
             layers.Conv2D(64, 3, activation="relu", padding="same"),
@@ -73,6 +114,7 @@ def construir_cnn_regularizada(
     usar_gap=True,
     lado=LADO,
     canales=CANALES,
+    aumento=None,
 ):
     """CNN mas profunda con batch normalization y dropout.
 
@@ -98,6 +140,8 @@ def construir_cnn_regularizada(
     """
     modelo = keras.Sequential(name="cnn_regularizada")
     modelo.add(keras.Input(shape=(lado, lado, canales)))
+    if aumento is not None:
+        modelo.add(aumento)
     for n in filtros:
         for _ in range(2):
             modelo.add(layers.Conv2D(n, 3, padding="same", use_bias=False))
