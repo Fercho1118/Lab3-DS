@@ -6,11 +6,11 @@ Fernando Rueda - 23748
 
 Este documento cubre el ejercicio 9, la reflexión sobre las limitaciones del dataset y qué haría falta
 para llevar el prototipo a un caso de uso real como el de SignBridge. La lectura parte de un contraste
-que atraviesa todo el laboratorio. El mejor modelo alcanza el 98.6% de exactitud sobre el conjunto de
+que atraviesa todo el laboratorio. El mejor modelo alcanza el 99.4% de exactitud sobre el conjunto de
 prueba y el 100% sobre el set oficial de Kaggle, pero cuando lo probamos con fotos de nuestras propias
-manos acierta apenas 4 de 7 con las de Fernando Rueda y 3 de 7 con las de Fernando Hernández, alrededor
-del 50%. Un modelo que en el papel parece casi perfecto se cae a la mitad en cuanto ve una mano nueva.
-Ese hueco es el tema central de esta reflexión.
+manos acierta 5 de 7 con las de Fernando Rueda y 4 de 7 con las de Fernando Hernández, un 64% entre las
+catorce. Un modelo que en el papel parece casi perfecto pierde treinta y cinco puntos en cuanto ve una
+mano nueva. Ese hueco es el tema central de esta reflexión.
 
 ## De dónde viene la brecha
 
@@ -33,14 +33,15 @@ Un solo encuadre y un solo fondo. Las imágenes de Kaggle vienen recortadas a un
 centrada. Una foto de teléfono no se parece a eso, la mano ocupa una fracción del cuadro y el fondo es
 otro. Se nota en dos cosas. Primera, al probar nuestras fotos, recortar la mano de cerca cambió las
 predicciones, señal de que el modelo es sensible al encuadre y no solo a la seña. Segunda, y más
-preocupante, un Random Forest sobre píxeles crudos igualó a la CNN básica, lo que sugiere que buena
+preocupante, un Random Forest sobre píxeles crudos igualó exactamente a la CNN básica sobre el conjunto
+de prueba, 96.02% los dos, lo que sugiere que buena
 parte del acierto viene de memorizar el patrón de píxeles del fondo y la posición típica de la mano, no
 de entender la forma de la seña.
 
 Los errores con nuestras fotos lo confirman. No son aleatorios. Aparecen las confusiones que el análisis
-exploratorio ya anticipaba, M contra N y V contra U, pero también errores gruesos como B a M o A a T,
-que no son letras parecidas y solo se explican por el cambio de dominio, la mano, la luz y el fondo son
-otros y el modelo pierde pie.
+exploratorio ya anticipaba, M contra N y V contra K, pero también un error grueso como B a M con 89% de
+confianza, que no son letras parecidas y solo se explica por el cambio de dominio, la mano, la luz y el
+fondo son otros y el modelo pierde pie.
 
 ## Qué haría falta para un caso de uso real
 
