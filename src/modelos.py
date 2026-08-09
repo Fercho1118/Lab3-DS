@@ -229,3 +229,35 @@ def guardar(modelo, nombre, ruta=RUTA_MODELOS):
     destino = ruta / f"{nombre}.keras"
     modelo.save(destino)
     return destino
+
+
+def construir_mlp(n_clases, capas=(512, 256), dropout=0.3, lado=LADO, canales=CANALES, aumento=None):
+    """Red neuronal simple: la imagen aplanada pasa por capas densas.
+
+    A diferencia de las CNN, aplana la imagen 64x64x3 a un vector de 12,288
+    valores y con eso pierde toda la estructura espacial, un pixel vecino deja
+    de saberse vecino. Es la linea base de deep learning sin convoluciones, y el
+    contraste con las CNN mide cuanto aporta explotar que la entrada es una
+    imagen y no un vector cualquiera.
+
+    Cada capa oculta es densa con batch normalization, ReLU y dropout. La batch
+    normalization es la que permite que la red aprenda: sin ella, una densa sobre
+    los 12,288 pixeles crudos se estanca en el azar, porque la suma de tantas
+    entradas satura las activaciones desde el inicio; normalizando las entradas y
+    cada capa el entrenamiento avanza. El parametro aumento permite prepender las
+    mismas capas de aumento de datos de las CNN antes del Flatten, para el
+    reentrenamiento del ejercicio 7.
+    """
+    modelo = keras.Sequential(name="mlp")
+    modelo.add(keras.Input(shape=(lado, lado, canales)))
+    if aumento is not None:
+        modelo.add(aumento)
+    modelo.add(layers.Flatten())
+    modelo.add(layers.BatchNormalization())  # normaliza los 12,288 pixeles de entrada
+    for n in capas:
+        modelo.add(layers.Dense(n, use_bias=False))
+        modelo.add(layers.BatchNormalization())
+        modelo.add(layers.Activation("relu"))
+        modelo.add(layers.Dropout(dropout))
+    modelo.add(layers.Dense(n_clases, activation="softmax"))
+    return modelo
