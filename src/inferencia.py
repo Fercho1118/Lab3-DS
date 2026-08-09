@@ -105,7 +105,9 @@ def graficar(rutas, esperadas, predichas, confianza, caja=None, columnas=5, titu
     """Muestra cada foto con su prediccion, en verde si acerto y rojo si no."""
     n = len(rutas)
     filas = int(np.ceil(n / columnas))
-    fig, ejes = plt.subplots(filas, columnas, figsize=(2.3 * columnas, 2.7 * filas))
+    # Alto generoso por fila: el titulo de cada foto ocupa dos lineas y con menos
+    # espacio los titulos de una fila se encaraman sobre las imagenes de la anterior.
+    fig, ejes = plt.subplots(filas, columnas, figsize=(2.3 * columnas, 3.0 * filas))
     for eje, ruta, esperada, predicha, conf in zip(
         np.atleast_1d(ejes).ravel(), rutas, esperadas, predichas, confianza
     ):
@@ -120,5 +122,6 @@ def graficar(rutas, esperadas, predichas, confianza, caja=None, columnas=5, titu
         eje.axis("off")
     if titulo:
         fig.suptitle(titulo)
-    fig.tight_layout()
+    # h_pad separa las filas; el rect deja libre la franja de arriba para el suptitle.
+    fig.tight_layout(h_pad=2.5, rect=(0, 0, 1, 0.97) if titulo else None)
     return fig
